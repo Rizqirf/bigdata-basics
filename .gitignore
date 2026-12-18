@@ -1,0 +1,27 @@
+# Secrets & local cluster identity
+.env
+
+# Python environment & caches
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# macOS files
+.DS_Store
+
+# Datasets, checkpoints, and generated Spark outputs
+data/
+checkpoints/
+trips.csv
+zones.csv
+trips_parquet/
+out_repartitioned/
+out_by_borough/
+out_wiki_windows/
+*.parquet
+*.jsonl.gz
+*.crc
+_SUCCESS
+derby.log
+metastore_db/
