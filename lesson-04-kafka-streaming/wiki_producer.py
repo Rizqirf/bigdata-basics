@@ -18,10 +18,13 @@ def on_delivery(err, msg):
         print(f"[ERROR] {err}")
     else:
         sent_count += 1
-        if sent_count % 20 == 1:  # Print every 20th message so terminal stays readable
+        if sent_count % 20 == 1:
             key = msg.key().decode("utf-8") if msg.key() else None
+            data = json.loads(msg.value().decode("utf-8"))
+            snippet = (data.get("comment") or "")[:40].replace("\n", " ")
             print(
-                f"[SENT #{sent_count}] p={msg.partition()} offset={msg.offset()} wiki={key}"
+                f"[SENT #{sent_count}] p={msg.partition()} offset={msg.offset()} "
+                f"wiki={key} | comment={snippet!r}"
             )
 
 
@@ -54,6 +57,7 @@ def main():
                             "bot": bool(change.get("bot", False)),
                             "type": change.get("type"),
                             "timestamp": change.get("timestamp"),
+                            "comment": change.get("comment") or "",
                         }
                         producer.produce(
                             topic=TOPIC,

@@ -25,3 +25,6 @@ out_wiki_windows/
 _SUCCESS
 derby.log
 metastore_db/
+models/
+out_live_predictions/
+out_wiki_domain_shift/

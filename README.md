@@ -81,3 +81,55 @@ python3 lesson-05-alerts-and-parquet/lesson5_alerts_and_parquet.py
 docker compose down      # Keeps Kafka data volume
 docker compose down -v   # Wipes Kafka data volume
 ```
+
+## Lesson 6 — Live Prediction & Domain Shift Experiment
+
+Combines the **Lesson 3** Spark MLlib sentiment pipeline (`CountVectorizer` + `IDF` + `LogisticRegression` trained on Amazon Reviews 2023 `All_Beauty`) with **Lessons 4–5** Kafka 4.x KRaft + PySpark Structured Streaming to serve real-time predictions and test out-of-domain robustness.
+
+### Files (`lesson-06-live-prediction/`)
+
+- `train_and_save_model.py` — Fits and saves the full `PipelineModel` to `models/sentiment_pipeline/` (keeping training-serving preprocessing identical) and exports 500 unseen held-out test reviews to `data/live_reviews_replay.jsonl`
+- `review_producer.py` — Replays unseen test reviews into Kafka topic `live-reviews` (~2 reviews/sec)
+- `lesson6_live_prediction.py` — Loads the saved `PipelineModel`, scores live reviews, archives results to `out_live_predictions/`, and emits high-confidence negative alerts (`p_negative >= 0.60`) to `review-alerts`
+- `review_alert_consumer.py` — Idempotent consumer that flags true negatives vs. false alarms in real time
+- `lesson6_wiki_domain_shift.py` — Reuses the unchanged Amazon `PipelineModel` on live Wikimedia edit comments (`wiki-edits`, requiring the updated `lesson-04-kafka-streaming/wiki_producer.py`) to measure vocabulary and metadata shift
+
+### Domain Shift Setup (Amazon Reviews → Wikipedia Edit Comments)
+
+1. **Vocabulary shift:** MediaWiki edit summaries contain markup (`/* References */`), abbreviations (`rv`, `wp:npov`, `cat`), and (when `ENWIKI_ONLY = False`) non-English tokens absent from beauty product reviews, raising the Out-of-Vocabulary (OOV) rate.
+2. **Metadata shift:** Wikipedia edits lack `verified_purchase` and `helpful_vote`, so `verified_num` and `helpful_log` are forced to `0.0`, pulling predictions toward the unverified/zero-vote prior.
+3. **Spurious triggers:** Neutral editorial words (`removed`, `missing`, `wrong`, `broken`, `reverted`) carry negative weights learned from angry product reviews.
+
+### Running Lesson 6
+
+```bash
+# Create Lesson 6 Kafka topics (with Kafka running via docker compose up -d)
+docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic live-reviews --partitions 3 --replication-factor 1
+docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic review-alerts --partitions 3 --replication-factor 1
+
+# 1. Train and save the pipeline once
+python3 lesson-06-live-prediction/train_and_save_model.py
+
+# 2. In-domain live prediction (3 terminals)
+python3 lesson-06-live-prediction/review_alert_consumer.py
+python3 lesson-06-live-prediction/lesson6_live_prediction.py
+python3 lesson-06-live-prediction/review_producer.py
+
+# 3. Domain-shift stream on live Wikipedia comments (2 terminals)
+python3 lesson-04-kafka-streaming/wiki_producer.py
+python3 lesson-06-live-prediction/lesson6_wiki_domain_shift.py
+```
+
+### Results Summary (fill in from local run)
+
+| Dataset | `n` | Mean `p_neg` | Median `p_neg` | Flagged Neg (`pred_neg = 1`) | Alert Rate (`p_neg >= 0.60`) | Avg Batch OOV / Notes |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| Amazon Reviews (`All_Beauty`, in-domain) | TBD | TBD | TBD | TBD | TBD | Baseline held-out replay |
+| Wikipedia Edits (`enwiki`, shifted) | TBD | TBD | TBD | TBD | TBD | TBD (e.g., `avg_OOV` & top spurious triggers) |
+| Wikipedia Edits (all wikis, `ENWIKI_ONLY=False`) | TBD | TBD | TBD | TBD | TBD | Optional multilingual run |
+
+### Key Takeaways & Production Mitigations
+
+- **Abstain on high OOV%:** Suppress alerts when the fraction of unseen tokens crosses a threshold instead of trusting the fallback prior.
+- **Monitor drift continuously:** Track rolling `mean_p_neg`, OOV rate, and alert rate as early warning signals when no ground-truth labels exist at inference time.
+- **Adapt representations:** Static TF-IDF pipelines are brittle across domains; pretrained/domain-adapted NLP models handle jargon and context far better (bridging into NLP coursework).
