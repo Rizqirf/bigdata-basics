@@ -120,13 +120,29 @@ python3 lesson-04-kafka-streaming/wiki_producer.py
 python3 lesson-06-live-prediction/lesson6_wiki_domain_shift.py
 ```
 
-### Results Summary (fill in from local run)
+### Results Summary
 
-| Dataset | `n` | Mean `p_neg` | Median `p_neg` | Flagged Neg (`pred_neg = 1`) | Alert Rate (`p_neg >= 0.60`) | Avg Batch OOV / Notes |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| Amazon Reviews (`All_Beauty`, in-domain) | TBD | TBD | TBD | TBD | TBD | Baseline held-out replay |
-| Wikipedia Edits (`enwiki`, shifted) | TBD | TBD | TBD | TBD | TBD | TBD (e.g., `avg_OOV` & top spurious triggers) |
-| Wikipedia Edits (all wikis, `ENWIKI_ONLY=False`) | TBD | TBD | TBD | TBD | TBD | Optional multilingual run |
+| Dataset                                          | `n` | Mean `p_neg` | Median `p_neg` | Flagged Neg (`pred_neg = 1`) | Alert Rate (`p_neg >= 0.60`) | Avg Batch OOV / Notes                                          |
+| :----------------------------------------------- | :-: | :----------: | :------------: | :--------------------------: | :--------------------------: | :------------------------------------------------------------- |
+| Amazon Reviews (`All_Beauty`, in-domain)         | 305 |    0.244     |     0.095      |         20.7% (~63)          |         16.7% (~51)          | Baseline held-out replay                                       |
+| Wikipedia Edits (`enwiki`, shifted)              | 284 |    0.283     |     0.269      |          4.6% (~13)          |          3.5% (~10)          | TBD (add `avg_OOV` & top spurious triggers from terminal logs) |
+| Wikipedia Edits (all wikis, `ENWIKI_ONLY=False`) | TBD |     TBD      |      TBD       |             TBD              |             TBD              | Optional multilingual run                                      |
+
+### Distribution Spread & Shift Calculations (`Amazon` → `enwiki`)
+
+| Metric                                  | Amazon Reviews (`n = 305`) | Wikipedia Edits (`n = 284`) | Shift                          |
+| :-------------------------------------- | :------------------------: | :-------------------------: | :----------------------------- |
+| Mean `p_neg`                            |           0.244            |            0.283            | +0.039 (+16.0%)                |
+| Median `p_neg` (`p50`)                  |           0.095            |            0.269            | +0.174 (2.8× higher)           |
+| Mean − Median (skew gap)                |           0.149            |            0.014            | −0.135 (10.6× narrower)        |
+| SD                                      |           0.298            |            0.118            | −0.180 (−60.4%, 2.5× narrower) |
+| `p10` (positive tail)                   |           0.017            |            0.159            | +0.142 (9.4× higher)           |
+| `p90` (negative tail)                   |           0.816            |            0.400            | −0.416 (−51.0%)                |
+| `p90 − p10` (middle 80% span)           |           0.799            |            0.241            | −0.558 (−69.8%, 3.3× narrower) |
+| Flagged Neg (`pred_neg = 1`, `>= 0.50`) |        20.7% (~63)         |         4.6% (~13)          | −16.1 pp (4.5× lower)          |
+| Alert Rate (`p_neg >= 0.60`)            |        16.7% (~51)         |         3.5% (~10)          | −13.2 pp (4.8× lower)          |
+
+_Raw counts in parentheses are rounded estimates computed from the reported percentages and sample sizes (`n = 305`, `n = 284`). Assumed `enwiki` from default `ENWIKI_ONLY = True`._
 
 ### Key Takeaways & Production Mitigations
 
